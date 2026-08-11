@@ -2090,6 +2090,35 @@ func TestLink_PRNumbers_NoTemplateUsesFooter(t *testing.T) {
 	assert.Contains(t, capturedBody, "GitHub Stacks CLI", "footer should be present when no template")
 }
 
+func TestCreateMissingPRs_FooterDisabled(t *testing.T) {
+	mock := newLinkGitMock("feat-a")
+	mock.IsFooterEnabledFn = func() bool { return false }
+	restore := git.SetOps(mock)
+	defer restore()
+
+	var capturedBody string
+	cfg, _, _ := config.NewTestConfig()
+	client := &github.MockClient{
+		CreatePRFn: func(base, head, title, body string, draft bool) (*github.PullRequest, error) {
+			capturedBody = body
+			return &github.PullRequest{Number: 1, HeadRefName: head, BaseRefName: base}, nil
+		},
+	}
+
+	resolved, err := createMissingPRs(
+		cfg,
+		client,
+		&linkOptions{},
+		[]string{"feat-a"},
+		[]*resolvedArg{nil},
+		"",
+		"main",
+	)
+	require.NoError(t, err)
+	require.Len(t, resolved, 1)
+	assert.Empty(t, capturedBody)
+}
+
 // --- PR URL tests ---
 
 func TestLink_PRURLs_CreateNewStack(t *testing.T) {

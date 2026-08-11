@@ -663,6 +663,19 @@ gh stack feedback "Support for reordering branches"
 GH_STACK_THEME=light gh stack view
 ```
 
+## Git Configuration
+
+| Key | Default | Description |
+|-----|---------|-------------|
+| `gh-stack.footer` | `true` | Include the gh-stack attribution footer in PR descriptions created by `submit` and `link` when no PR template is present. |
+
+Set the value for the current repository or add `--global` to apply it to every repository:
+
+```sh
+git config gh-stack.footer false
+git config --global gh-stack.footer false
+```
+
 ---
 
 ## Exit Codes

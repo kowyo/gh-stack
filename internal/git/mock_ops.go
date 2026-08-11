@@ -22,6 +22,7 @@ type MockOps struct {
 	EnableRerereFn           func() error
 	IsRerereEnabledFn        func() (bool, error)
 	IsRerereDeclinedFn       func() (bool, error)
+	IsFooterEnabledFn        func() bool
 	SaveRerereDeclinedFn     func() error
 	GetSavedRemoteFn         func() (string, error)
 	SaveRemoteFn             func(string) error
@@ -177,6 +178,13 @@ func (m *MockOps) IsRerereDeclined() (bool, error) {
 		return m.IsRerereDeclinedFn()
 	}
 	return false, nil
+}
+
+func (m *MockOps) IsFooterEnabled() bool {
+	if m.IsFooterEnabledFn != nil {
+		return m.IsFooterEnabledFn()
+	}
+	return true
 }
 
 func (m *MockOps) SaveRerereDeclined() error {

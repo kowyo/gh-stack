@@ -228,6 +228,11 @@ func IsRerereDeclined() (bool, error) {
 	return ops.IsRerereDeclined()
 }
 
+// IsFooterEnabled returns whether generated PR bodies should include the attribution footer.
+func IsFooterEnabled() bool {
+	return ops.IsFooterEnabled()
+}
+
 // SaveRerereDeclined records that the user declined the rerere prompt.
 func SaveRerereDeclined() error {
 	return ops.SaveRerereDeclined()

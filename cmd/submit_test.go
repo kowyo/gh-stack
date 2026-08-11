@@ -25,12 +25,14 @@ func TestGeneratePRBody(t *testing.T) {
 		name            string
 		commitBody      string
 		templateContent string
+		includeFooter   bool
 		wantContains    []string
 		wantNotContains []string
 	}{
 		{
-			name:       "empty commit body no template",
-			commitBody: "",
+			name:          "empty commit body no template",
+			commitBody:    "",
+			includeFooter: true,
 			wantContains: []string{
 				"GitHub Stacks CLI",
 				feedbackURL,
@@ -38,8 +40,9 @@ func TestGeneratePRBody(t *testing.T) {
 			},
 		},
 		{
-			name:       "with commit body no template",
-			commitBody: "This is a detailed description\nof the change.",
+			name:          "with commit body no template",
+			commitBody:    "This is a detailed description\nof the change.",
+			includeFooter: true,
 			wantContains: []string{
 				"This is a detailed description\nof the change.",
 				"GitHub Stacks CLI",
@@ -50,6 +53,7 @@ func TestGeneratePRBody(t *testing.T) {
 			name:            "with template",
 			commitBody:      "some commit body",
 			templateContent: "## Description\n\nFill in details.",
+			includeFooter:   true,
 			wantContains: []string{
 				"## Description",
 				"Fill in details.",
@@ -63,14 +67,25 @@ func TestGeneratePRBody(t *testing.T) {
 		{
 			name:            "template replaces footer",
 			templateContent: "Template body only",
+			includeFooter:   true,
 			wantContains:    []string{"Template body only"},
 			wantNotContains: []string{"<sub>"},
+		},
+		{
+			name:            "footer disabled keeps commit body",
+			commitBody:      "Commit body only",
+			wantContains:    []string{"Commit body only"},
+			wantNotContains: []string{"GitHub Stacks CLI", feedbackURL, "<sub>", "---"},
+		},
+		{
+			name:            "footer disabled with empty commit body",
+			wantNotContains: []string{"GitHub Stacks CLI", feedbackURL, "<sub>", "---"},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := generatePRBody(tt.commitBody, tt.templateContent)
+			got := generatePRBody(tt.commitBody, tt.templateContent, tt.includeFooter)
 			for _, want := range tt.wantContains {
 				assert.Contains(t, got, want)
 			}
@@ -2564,6 +2579,35 @@ func TestCreatePR_DraftOverride_KeepsUserBodyOverTemplate(t *testing.T) {
 	assert.Contains(t, gotBody, "My edited description", "the user's edited body is used")
 	assert.NotContains(t, gotBody, "Raw repo template", "the raw template does not override the user's edits")
 	assert.Contains(t, gotBody, "GitHub Stacks CLI", "the attribution footer is appended")
+}
+
+func TestCreatePR_FooterDisabled(t *testing.T) {
+	s := &stack.Stack{
+		Trunk:    stack.BranchRef{Branch: "main"},
+		Branches: []stack.BranchRef{{Branch: "b1"}},
+	}
+
+	mock := &git.MockOps{
+		IsFooterEnabledFn: func() bool { return false },
+		LogRangeFn: func(string, string) ([]git.CommitInfo, error) {
+			return []git.CommitInfo{{Subject: "Title", Body: "Commit body"}}, nil
+		},
+	}
+	restore := git.SetOps(mock)
+	defer restore()
+
+	var gotBody string
+	cfg, _, _ := config.NewTestConfig()
+	client := &github.MockClient{
+		CreatePRFn: func(base, head, title, body string, draft bool) (*github.PullRequest, error) {
+			gotBody = body
+			return &github.PullRequest{Number: 1, ID: "PR_1"}, nil
+		},
+	}
+
+	err := createPR(cfg, client, s, 0, "main", &submitOptions{}, "", nil)
+	require.NoError(t, err)
+	assert.Equal(t, "Commit body", gotBody)
 }
 
 func TestEnsurePR_DeselectedNewBranchSkipsCreate(t *testing.T) {

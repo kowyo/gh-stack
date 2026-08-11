@@ -653,7 +653,7 @@ func createMissingPRs(cfg *config.Config, client github.ClientOps, opts *linkOpt
 		}
 
 		title := humanize(arg)
-		body := generatePRBody("", templateContent)
+		body := generatePRBody("", templateContent, git.IsFooterEnabled())
 
 		newPR, err := client.CreatePR(baseBranch, arg, title, body, !opts.open)
 		if err != nil {

@@ -397,13 +397,6 @@ func ensurePR(cfg *config.Config, client github.ClientOps, s *stack.Stack, i int
 	return nil
 }
 
-// createPR creates a new PR for the branch at index i.
-//
-// When the interactive editor has supplied a draft override for this branch
-// (drafts[branch] != nil), its title, body, and draft state are used verbatim
-// — the attribution footer is appended via generatePRBody. Otherwise the
-// auto-generated title/body path (with an optional line prompt in interactive
-// mode) is used, preserving today's --auto / non-interactive behavior.
 func createPR(cfg *config.Config, client github.ClientOps, s *stack.Stack, i int, baseBranch string, opts *submitOptions, templateContent string, drafts map[string]*submitview.PRDraft) error {
 	b := s.Branches[i]
 
@@ -411,13 +404,8 @@ func createPR(cfg *config.Config, client github.ClientOps, s *stack.Stack, i int
 	isDraft := !opts.open
 
 	if d := drafts[b.Branch]; d != nil {
-		// Interactive editor override. The user already edited the description
-		// in the TUI (prefilled from the repo template when one exists), so
-		// d.Body is the final body. Pass no template so generatePRBody keeps the
-		// user's text and only appends the attribution footer, rather than
-		// discarding their edits in favor of the raw template.
 		title = d.Title
-		body = generatePRBody(d.Body, "")
+		body = generatePRBody(d.Body, "", git.IsFooterEnabled())
 		isDraft = d.Draft
 	} else {
 		// Auto / non-interactive default path: an auto-generated title and a
@@ -425,7 +413,7 @@ func createPR(cfg *config.Config, client github.ClientOps, s *stack.Stack, i int
 		// drafted in the submit TUI instead).
 		var commitBody string
 		title, commitBody = defaultPRTitleBody(baseBranch, b.Branch)
-		body = generatePRBody(commitBody, templateContent)
+		body = generatePRBody(commitBody, templateContent, git.IsFooterEnabled())
 	}
 
 	newPR, createErr := client.CreatePR(baseBranch, b.Branch, title, body, isDraft)
@@ -455,8 +443,8 @@ func defaultPRTitleBody(base, head string) (string, string) {
 
 // generatePRBody builds a PR description. When a templateContent is provided,
 // it is used as the body and the attribution footer is omitted. Otherwise the
-// body is built from the commit body with a footer linking to the CLI.
-func generatePRBody(commitBody string, templateContent string) string {
+// body is built from the commit body and an optional footer linking to the CLI.
+func generatePRBody(commitBody string, templateContent string, includeFooter bool) string {
 	if templateContent != "" {
 		return templateContent
 	}
@@ -467,11 +455,13 @@ func generatePRBody(commitBody string, templateContent string) string {
 		parts = append(parts, commitBody)
 	}
 
-	footer := fmt.Sprintf(
-		"<sub>Stack created with <a href=\"https://github.com/github/gh-stack\">GitHub Stacks CLI</a> • <a href=\"%s\">Give Feedback 💬</a></sub>",
-		feedbackURL,
-	)
-	parts = append(parts, footer)
+	if includeFooter {
+		footer := fmt.Sprintf(
+			"<sub>Stack created with <a href=\"https://github.com/github/gh-stack\">GitHub Stacks CLI</a> • <a href=\"%s\">Give Feedback 💬</a></sub>",
+			feedbackURL,
+		)
+		parts = append(parts, footer)
+	}
 
 	return strings.Join(parts, "\n\n---\n\n")
 }

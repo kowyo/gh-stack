@@ -42,6 +42,7 @@ type Ops interface {
 	EnableRerere() error
 	IsRerereEnabled() (bool, error)
 	IsRerereDeclined() (bool, error)
+	IsFooterEnabled() bool
 	SaveRerereDeclined() error
 	GetSavedRemote() (string, error)
 	SaveRemote(remote string) error
@@ -300,6 +301,14 @@ func (d *defaultOps) IsRerereDeclined() (bool, error) {
 		return false, nil
 	}
 	return strings.EqualFold(strings.TrimSpace(out), "true"), nil
+}
+
+func (d *defaultOps) IsFooterEnabled() bool {
+	out, err := run("config", "--bool", "--get", "gh-stack.footer")
+	if err != nil {
+		return true
+	}
+	return strings.EqualFold(strings.TrimSpace(out), "true")
 }
 
 func (d *defaultOps) SaveRerereDeclined() error {

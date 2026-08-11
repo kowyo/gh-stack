@@ -538,6 +538,35 @@ func TestIntegration_ResolveRemote_UsesSavedRemote(t *testing.T) {
 	assert.Equal(t, "upstream", remote)
 }
 
+func TestIntegration_IsFooterEnabled(t *testing.T) {
+	_, cloneDir := setupBareAndClone(t)
+	restoreDir := withGitDir(t, cloneDir)
+	defer restoreDir()
+
+	assert.True(t, IsFooterEnabled())
+
+	tests := []struct {
+		value string
+		want  bool
+	}{
+		{value: "true", want: true},
+		{value: "yes", want: true},
+		{value: "on", want: true},
+		{value: "1", want: true},
+		{value: "false", want: false},
+		{value: "no", want: false},
+		{value: "off", want: false},
+		{value: "0", want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.value, func(t *testing.T) {
+			gitExec(t, cloneDir, "config", "gh-stack.footer", tt.value)
+			assert.Equal(t, tt.want, IsFooterEnabled())
+		})
+	}
+}
+
 func TestIntegration_ResolveRemote_GitPushConfigTakesPrecedence(t *testing.T) {
 	_, cloneDir := setupBareAndClone(t)
 	restoreDir := withGitDir(t, cloneDir)
